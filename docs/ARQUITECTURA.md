@@ -76,7 +76,7 @@ Los controladores nunca consultan repositorios de otro módulo: pasan por su ser
 | **404 en vez de 403** para lo ajeno | No revela qué grupos o archivos existen. |
 | **El autorregistro crea ESTUDIANTE** | Nadie puede hacerse docente o administrador solo. El rol lo cambia un administrador. |
 | **Archivos en la base (`LONGBLOB`)** | Render gratis no tiene disco persistente y no se quería otro servicio (S3). 4 MB por archivo y lista de extensiones. |
-| **Foto de perfil = adjunto de tipo `FOTO`** | Reusa el mecanismo de archivos y sus reglas de acceso sin tocar la tabla `usuario` ni crear dependencias nuevas. |
+| **Foto de perfil = adjunto de tipo `FOTO`** | Reusa el mecanismo de archivos y sus reglas de acceso sin tocar la tabla `usuario` ni crear dependencias nuevas. Quién la puede ver lo decide `VisorFotos` (módulo `grupos`) por el mismo mecanismo `VisorArchivos`. |
 | **Estados calculados** (`EN_CURSO`, `VENCIDA`, `COMPLETADA`…) | Se derivan de fechas y entregas al consultar; no hay un campo que pueda quedar desincronizado. |
 | **Chat y notificaciones por consulta periódica** | Sin WebSocket ni Firebase hay menos piezas que fallen; es suficiente para el alcance. Su costo es un retraso de segundos (chat) a minutos (notificaciones). |
 | **`/api/novedades?desde=`** | Un solo punto reúne lo nuevo (chat, avisos, entregas, calificaciones) para que la app haga una consulta y no cuatro. |

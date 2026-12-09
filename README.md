@@ -105,6 +105,7 @@ Estados calculados en el servidor: tarea del docente `EN_CURSO` / `VENCIDA` / `C
 | GET `/api/chat/no-leidos` | `{total}` |
 | POST `/api/archivos?nombre=x.pdf` (cuerpo = bytes) | sube (≤ 4 MB; pdf, docx, xlsx, pptx, jpg, png, zip) |
 | GET `/api/archivos/{id}` | descarga; 404 si no hay acceso |
+| GET `/api/archivos/foto-perfil/{usuarioId}` | imagen de la foto de otro usuario; 404 si no tiene o no comparten grupo (admin siempre la ve) |
 | GET · PUT · DELETE `/api/archivos/foto-perfil` | foto propia: `{archivoId}`; PUT `{archivoId}` (solo JPG/PNG propios, borra la anterior) |
 | GET `/api/novedades?desde=<ms>` | `{ahora, novedades[]}`: mensajes, avisos, entregas y calificaciones nuevas (máx. 1 h atrás) |
 
@@ -135,5 +136,5 @@ Cada consulta a TiDB cuesta de 110 a 180 ms desde fuera de su red, así que lo q
 - **El resumen de Admin no pagina:** devuelve todo en una respuesta; está pensado para cientos de registros, no para miles.
 - **Una sola instancia:** la caché de sesión es local. Con varias instancias, un cambio de rol tardaría hasta 30 s en verse en las otras.
 - **Datos académicos del alumno:** carrera y semestre no se guardan (se devuelve «Sin registrar»).
-- **Foto de perfil:** solo la ve su dueño; la foto elegida durante el registro no se sube (en ese momento aún no hay sesión).
+- **Foto de perfil:** la ven su dueño, el administrador y quienes comparten grupo con él; la foto elegida durante el registro no se sube (en ese momento aún no hay sesión).
 - **Un administrador no puede crear cuentas:** un docente nuevo se obtiene registrando al usuario y cambiándole el rol.
