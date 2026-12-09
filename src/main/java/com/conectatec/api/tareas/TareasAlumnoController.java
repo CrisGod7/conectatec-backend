@@ -70,7 +70,9 @@ class TareasAlumnoController {
         if (e.calificacion != null) throw new ApiException(HttpStatus.CONFLICT, "La entrega ya está calificada");
         e.tareaId = tareaId;
         e.alumnoId = a.id;
-        e.comentario = Texto.obligatorio(envio.texto(), "la respuesta", 2000);
+        boolean conArchivos = envio.archivos() != null && !envio.archivos().isEmpty();
+        e.comentario = conArchivos && (envio.texto() == null || envio.texto().isBlank())
+                ? "Archivos adjuntos" : Texto.obligatorio(envio.texto(), "la respuesta", 2000);
         e.fecha = Texto.hoy();
         e = entregas.save(e);
         archivos.vincular(envio.archivos(), "ENTREGA", e.id, a);
