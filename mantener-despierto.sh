@@ -4,7 +4,7 @@
 # Uso:  ./mantener-despierto.sh            una llamada y muestra el resultado
 # Se programa con un temporizador de systemd (ver docs/DEMO.md) y se apaga solo al pasar LIMITE.
 URL="${API_URL:-https://conectatec-api.onrender.com}"
-LIMITE="${LIMITE:-2026-12-09 12:00}"
+LIMITE="${LIMITE:-2026-12-09 15:00}"
 LOG="$HOME/.local/state/conectatec-despierto.log"
 mkdir -p "$(dirname "$LOG")"
 
