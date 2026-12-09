@@ -132,6 +132,15 @@ public class Archivos {
         return a;
     }
 
+    /** Foto de perfil de otro usuario, si existe y quien pregunta puede verla; si no, 404. */
+    Archivo fotoVisible(Long usuarioId, Usuario yo) {
+        boolean permitido = visores.orderedStream().anyMatch(v -> v.puedeVer(TIPO_FOTO, usuarioId, yo));
+        if (!permitido) throw ApiException.noEncontrado("la foto");
+        return adjuntos.findByTipoAndRefId(TIPO_FOTO, usuarioId).stream().findFirst()
+                .flatMap(j -> archivos.findById(j.archivoId))
+                .orElseThrow(() -> ApiException.noEncontrado("la foto"));
+    }
+
     byte[] bytes(Long id) {
         return datos.findById(id).orElseThrow().datos;
     }

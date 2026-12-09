@@ -54,6 +54,18 @@ class ArchivosController {
         archivos.quitarFoto(acceso.exigir(auth));
     }
 
+    /** Foto de perfil de otro usuario (imagen). 404 si no tiene o no se puede ver. */
+    @GetMapping("/foto-perfil/{usuarioId}")
+    ResponseEntity<byte[]> fotoDe(@RequestHeader("Authorization") String auth, @PathVariable Long usuarioId) {
+        Archivo a = archivos.fotoVisible(usuarioId, acceso.exigir(auth));
+        return ResponseEntity.ok()
+                .contentType("png".equals(a.extension) ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=300")
+                .header("ETag", "\"" + a.id + "\"")
+                .header("X-Content-Type-Options", "nosniff")
+                .body(archivos.bytes(a.id));
+    }
+
     @GetMapping("/{id}")
     ResponseEntity<byte[]> descargar(@RequestHeader("Authorization") String auth, @PathVariable Long id) {
         Archivo a = archivos.paraDescargar(id, acceso.exigir(auth));

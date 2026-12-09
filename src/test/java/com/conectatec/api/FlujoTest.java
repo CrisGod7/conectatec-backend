@@ -208,4 +208,37 @@ class FlujoTest {
         assertEquals(204, pedir(HttpMethod.DELETE, "/api/archivos/foto-perfil", t, null).getStatusCode().value());
         assertEquals(true, pedir(HttpMethod.GET, "/api/archivos/foto-perfil", t, null).getBody().get("archivoId").isNull());
     }
+
+    private int estadoDe(String ruta, String token) {
+        HttpHeaders h = new HttpHeaders();
+        h.setBearerAuth(token);
+        return http.exchange(ruta, HttpMethod.GET, new HttpEntity<>(h), byte[].class).getStatusCode().value();
+    }
+
+    @Test
+    void fotoVisibleSoloParaQuienComparteGrupo() {
+        String doc = login("docente@conectatec.mx");
+        String alu = login("alumno@conectatec.mx");
+        String adm = login("admin@conectatec.mx");
+        long id = 0;
+        for (JsonNode x : pedir(HttpMethod.GET, "/api/admin/resumen", adm, null).getBody().get("usuarios"))
+            if (x.get("correo").asText().equals("alumno@conectatec.mx")) id = x.get("id").asLong();
+        long foto = subirArchivo(alu, "yo.jpg");
+        assertEquals(200, pedir(HttpMethod.PUT, "/api/archivos/foto-perfil", alu, Map.of("archivoId", foto)).getStatusCode().value());
+        String ruta = "/api/archivos/foto-perfil/" + id;
+        // Él mismo y el administrador la ven
+        assertEquals(200, estadoDe(ruta, alu));
+        assertEquals(200, estadoDe(ruta, adm));
+        // Un alumno ajeno que no comparte grupo no la ve
+        String otro = pedir(HttpMethod.POST, "/api/auth/registro", null, Map.of("nombre", "Ajeno", "apellidos", "Fotos",
+                "numeroControl", "99999999", "email", "ajeno.fotos@conectatec.mx", "password", "Clave1234")).getBody().get("token").asText();
+        assertEquals(404, estadoDe(ruta, otro));
+        // El docente la ve cuando el alumno entra a uno de sus grupos
+        JsonNode grupo = pedir(HttpMethod.POST, "/api/docente/grupos", doc, Map.of("nombre", "Fotos 1A", "materia", "Fotos")).getBody();
+        pedir(HttpMethod.POST, "/api/estudiante/grupos", alu, Map.of("codigo", grupo.get("codigoUnion").asText()));
+        assertEquals(200, estadoDe(ruta, doc));
+        // Sin foto no hay nada que ver
+        pedir(HttpMethod.DELETE, "/api/archivos/foto-perfil", alu, null);
+        assertEquals(404, estadoDe(ruta, doc));
+    }
 }
