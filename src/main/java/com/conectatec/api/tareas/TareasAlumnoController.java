@@ -41,14 +41,13 @@ class TareasAlumnoController {
 
     @GetMapping("/tareas")
     List<Vistas.TareaAlumnoDto> todas(@RequestHeader("Authorization") String auth) {
-        Usuario a = alumno(auth);
-        return grupos.deAlumno(a).stream().flatMap(g -> deGrupo(g, a).stream()).toList();
+        return todasDe(alumno(auth), null);
     }
 
     @GetMapping("/grupos/{grupoId}/tareas")
     List<Vistas.TareaAlumnoDto> porGrupo(@RequestHeader("Authorization") String auth, @PathVariable Long grupoId) {
         Usuario a = alumno(auth);
-        return deGrupo(grupos.delAlumno(grupoId, a), a);
+        return deGrupo(grupos.delAlumno(grupoId, a), a, entregasDe(a));
     }
 
     @GetMapping("/tareas/{tareaId}")
@@ -81,14 +80,16 @@ class TareasAlumnoController {
 
     @GetMapping("/resumen")
     ResumenDto resumen(@RequestHeader("Authorization") String auth) {
-        List<Vistas.TareaAlumnoDto> todas = todas(auth);
+        Usuario alumno = alumno(auth);
+        List<Grupo> misGrupos = grupos.deAlumno(alumno);
+        List<Vistas.TareaAlumnoDto> todas = todasDe(alumno, misGrupos);
         List<Vistas.TareaAlumnoDto> proximas = todas.stream()
                 .filter(t -> t.estado().equals("PENDIENTE"))
                 .sorted(Comparator.comparing(t -> Texto.leerFecha(t.fechaVence())))
                 .limit(3).toList();
         double promedio = todas.stream().filter(t -> t.calificacion() != null)
                 .mapToDouble(Vistas.TareaAlumnoDto::calificacion).average().orElse(0);
-        return new ResumenDto(grupos.deAlumno(alumno(auth)).size(), contar(todas, "PENDIENTE"),
+        return new ResumenDto(misGrupos.size(), contar(todas, "PENDIENTE"),
                 contar(todas, "ENTREGADA"), contar(todas, "CALIFICADA"), promedio, proximas);
     }
 
@@ -96,8 +97,20 @@ class TareasAlumnoController {
         return (int) lista.stream().filter(t -> t.estado().equals(estado)).count();
     }
 
-    private List<Vistas.TareaAlumnoDto> deGrupo(Grupo g, Usuario a) {
-        return tareas.findByGrupoIdOrderByVence(g.id).stream().map(t -> vistas.paraAlumno(t, g, a)).toList();
+    private List<Vistas.TareaAlumnoDto> todasDe(Usuario a, List<Grupo> misGrupos) {
+        List<Grupo> gs = misGrupos != null ? misGrupos : grupos.deAlumno(a);
+        java.util.Map<Long, Entrega> suyas = entregasDe(a);
+        return gs.stream().flatMap(g -> deGrupo(g, a, suyas).stream()).toList();
+    }
+
+    private java.util.Map<Long, Entrega> entregasDe(Usuario a) {
+        java.util.Map<Long, Entrega> suyas = new java.util.HashMap<>();
+        entregas.findByAlumnoId(a.id).forEach(e -> suyas.put(e.tareaId, e));
+        return suyas;
+    }
+
+    private List<Vistas.TareaAlumnoDto> deGrupo(Grupo g, Usuario a, java.util.Map<Long, Entrega> suyas) {
+        return vistas.paraAlumno(g, a, suyas);
     }
 
     private Tarea buscar(Long id) {

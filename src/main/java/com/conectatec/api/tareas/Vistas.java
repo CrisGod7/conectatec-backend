@@ -1,6 +1,8 @@
 package com.conectatec.api.tareas;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 
@@ -43,7 +45,11 @@ class Vistas implements ResumenTareas {
     }
 
     TareaDto tarea(Tarea t) {
-        List<EntregaDto> lista = entregas(t);
+        return tarea(t, entregas(t, false));
+    }
+
+    /** Para quien ya tiene las entregas de la tarea y no quiere volver a pedirlas. */
+    TareaDto tarea(Tarea t, List<EntregaDto> lista) {
         int entregadas = (int) lista.stream().filter(e -> e.estado() != SIN_ENTREGAR).count();
         boolean todoCalificado = !lista.isEmpty() && lista.stream().allMatch(e -> e.estado() == CALIFICADA);
         String estado = todoCalificado ? "COMPLETADA" : t.vence.isBefore(Texto.hoy()) ? "VENCIDA" : "EN_CURSO";
@@ -53,28 +59,56 @@ class Vistas implements ResumenTareas {
 
     /** Una fila por alumno inscrito, haya entregado o no. */
     List<EntregaDto> entregas(Tarea t) {
+        return entregas(t, true);
+    }
+
+    /** Dos consultas por tarea, sin importar cuántos alumnos haya. Sin archivos es más barato. */
+    List<EntregaDto> entregas(Tarea t, boolean conArchivos) {
+        Map<Long, Entrega> porAlumno = new HashMap<>();
+        entregas.findByTareaId(t.id).forEach(e -> porAlumno.put(e.alumnoId, e));
         return grupos.alumnos(t.grupoId).stream()
-                .map(a -> entrega(a, entregas.findByTareaIdAndAlumnoId(t.id, a.id).orElse(null)))
+                .map(a -> entrega(a, porAlumno.get(a.id), conArchivos))
                 .toList();
     }
 
     EntregaDto entrega(Usuario a, Entrega e) {
+        return entrega(a, e, true);
+    }
+
+    private EntregaDto entrega(Usuario a, Entrega e, boolean conArchivos) {
         String nombre = a.nombreCompleto();
         if (e == null) {
             return new EntregaDto(a.id, nombre, Texto.iniciales(nombre), SIN_ENTREGAR, null, null, null, List.of());
         }
         return new EntregaDto(a.id, nombre, Texto.iniciales(nombre),
                 e.calificacion == null ? ENTREGADA : CALIFICADA,
-                Texto.fecha(e.fecha), e.calificacion, e.comentario, archivos.de("ENTREGA", e.id));
+                Texto.fecha(e.fecha), e.calificacion, e.comentario,
+                conArchivos ? archivos.de("ENTREGA", e.id) : List.of());
     }
 
     TareaAlumnoDto paraAlumno(Tarea t, Grupo g, Usuario alumno) {
-        Entrega e = entregas.findByTareaIdAndAlumnoId(t.id, alumno.id).orElse(null);
+        Map<Long, String> nombres = new HashMap<>();
+        bloques.findById(t.bloqueId).ifPresent(b -> nombres.put(b.id, b.nombre));
+        return paraAlumno(t, g, alumno, grupos.docente(g).nombreCompleto(), nombres,
+                entregas.findByTareaIdAndAlumnoId(t.id, alumno.id).orElse(null));
+    }
+
+    /** Todas las tareas de un grupo para el alumno; docente, bloques y entregas se piden una sola vez. */
+    List<TareaAlumnoDto> paraAlumno(Grupo g, Usuario alumno, Map<Long, Entrega> entregasDelAlumno) {
+        String docente = grupos.docente(g).nombreCompleto();
+        Map<Long, String> nombres = new HashMap<>();
+        bloques.findByGrupoIdOrderByNumero(g.id).forEach(b -> nombres.put(b.id, b.nombre));
+        return tareas.findByGrupoIdOrderByVence(g.id).stream()
+                .map(t -> paraAlumno(t, g, alumno, docente, nombres, entregasDelAlumno.get(t.id))).toList();
+    }
+
+    private TareaAlumnoDto paraAlumno(Tarea t, Grupo g, Usuario alumno, String docente,
+                                      Map<Long, String> nombresBloque, Entrega e) {
         String estado = e != null ? (e.calificacion != null ? "CALIFICADA" : "ENTREGADA")
                 : t.vence.isBefore(Texto.hoy()) ? "VENCIDA" : "PENDIENTE";
         return new TareaAlumnoDto(t.id, t.titulo, t.tipo, estado, g.id, g.nombre, g.materia,
-                grupos.docente(g).nombreCompleto(), t.bloqueId,
-                bloques.findById(t.bloqueId).map(b -> b.nombre).orElse(""), Texto.fecha(t.vence),
+                docente, t.bloqueId,
+                nombresBloque.getOrDefault(t.bloqueId, ""), Texto.fecha(t.vence),
                 e == null || e.calificacion == null ? null : e.calificacion.doubleValue(),
                 e == null ? null : e.retroalimentacion, t.descripcion,
                 archivos.de("TAREA", t.id), e == null ? List.of() : archivos.de("ENTREGA", e.id));
@@ -88,7 +122,7 @@ class Vistas implements ResumenTareas {
     @Override
     public int porCalificar(Long grupoId) {
         return (int) tareas.findByGrupoIdOrderByVence(grupoId).stream()
-                .flatMap(t -> entregas(t).stream())
+                .flatMap(t -> entregas(t, false).stream())
                 .filter(e -> e.estado() == ENTREGADA)
                 .count();
     }

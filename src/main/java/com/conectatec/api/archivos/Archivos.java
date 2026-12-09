@@ -77,8 +77,11 @@ public class Archivos {
     }
 
     public List<ArchivoDto> de(String tipo, Long refId) {
-        return adjuntos.findByTipoAndRefId(tipo, refId).stream()
-                .map(j -> archivos.findById(j.archivoId).orElseThrow()).map(Archivos::dto).toList();
+        List<Long> ids = adjuntos.findByTipoAndRefId(tipo, refId).stream().map(j -> j.archivoId).toList();
+        if (ids.isEmpty()) return List.of();
+        java.util.Map<Long, Archivo> porId = new java.util.HashMap<>();
+        archivos.findAllById(ids).forEach(a -> porId.put(a.id, a));
+        return ids.stream().map(porId::get).filter(java.util.Objects::nonNull).map(Archivos::dto).toList();
     }
 
     Archivo paraDescargar(Long id, Usuario usuario) {

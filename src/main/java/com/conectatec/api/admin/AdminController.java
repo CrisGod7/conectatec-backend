@@ -90,10 +90,12 @@ class AdminController {
         ents.forEach(e -> entregasPorTarea.computeIfAbsent(e.tareaId, k -> new ArrayList<>()).add(e));
         LocalDate hoy = Texto.hoy();
 
+        Map<Long, Instant> ultimaSesion = new HashMap<>();
+        sesiones.findAll().forEach(x -> ultimaSesion.merge(x.usuarioId, x.expira.minus(Acceso.VIGENCIA_SESION),
+                (p, q) -> p.isAfter(q) ? p : q));
         List<UsuarioDto> us = new ArrayList<>();
         for (Usuario u : todos) {
-            Instant ultimo = sesiones.findFirstByUsuarioIdOrderByExpiraDesc(u.id)
-                    .map(s -> s.expira.minus(Acceso.VIGENCIA_SESION)).orElse(null);
+            Instant ultimo = ultimaSesion.get(u.id);
             us.add(new UsuarioDto(u.id, u.nombreCompleto(), u.correo, u.rol.name(), u.activo,
                     u.creado == null ? "—" : DIA.format(u.creado.atZone(ZONA)),
                     u.creado == null ? "—" : DIA_TEXTO.format(u.creado.atZone(ZONA)),

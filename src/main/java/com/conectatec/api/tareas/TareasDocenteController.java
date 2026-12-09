@@ -2,6 +2,7 @@ package com.conectatec.api.tareas;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.http.HttpStatus;
@@ -152,9 +153,11 @@ class TareasDocenteController {
             Usuario enGrupo = grupos.alumnos(g.id).stream().filter(a -> a.id.equals(alumnoId)).findFirst().orElse(null);
             if (enGrupo == null) continue;
             alumno = enGrupo;
+            Map<Long, Entrega> suyas = new java.util.HashMap<>();
+            entregas.findByAlumnoId(alumnoId).forEach(x -> suyas.put(x.tareaId, x));
             for (Tarea t : tareas.findByGrupoIdOrderByVence(g.id)) {
                 total++;
-                Entrega e = entregas.findByTareaIdAndAlumnoId(t.id, alumnoId).orElse(null);
+                Entrega e = suyas.get(t.id);
                 if (e != null) entregadas++;
                 if (e != null && e.calificacion != null) calificadas++;
             }
@@ -170,8 +173,9 @@ class TareasDocenteController {
         List<PendienteDto> lista = new ArrayList<>();
         for (Grupo g : grupos.deDocente(docente(auth))) {
             for (Tarea t : tareas.findByGrupoIdOrderByVence(g.id)) {
-                Vistas.TareaDto dto = vistas.tarea(t);
-                for (Vistas.EntregaDto e : vistas.entregas(t)) {
+                List<Vistas.EntregaDto> filas = vistas.entregas(t);
+                Vistas.TareaDto dto = vistas.tarea(t, filas);
+                for (Vistas.EntregaDto e : filas) {
                     if (e.estado() == Vistas.ENTREGADA) lista.add(new PendienteDto(e, dto, g.nombre));
                 }
             }
@@ -189,8 +193,9 @@ class TareasDocenteController {
             grupos.alumnos(g.id).forEach(a -> alumnos.add(a.id));
             for (Tarea t : tareas.findByGrupoIdOrderByVence(g.id)) {
                 porTipo[TIPOS.indexOf(t.tipo)]++;
-                if (vistas.tarea(t).estado().equals("EN_CURSO")) enCurso++;
-                for (Vistas.EntregaDto e : vistas.entregas(t)) {
+                List<Vistas.EntregaDto> filas = vistas.entregas(t, false);
+                if (vistas.tarea(t, filas).estado().equals("EN_CURSO")) enCurso++;
+                for (Vistas.EntregaDto e : filas) {
                     if (e.estado() == Vistas.CALIFICADA) {
                         porEstado[0]++;
                         int c = e.calificacion();

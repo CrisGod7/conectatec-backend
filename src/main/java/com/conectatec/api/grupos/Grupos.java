@@ -43,13 +43,19 @@ public class Grupos {
     }
 
     public List<Grupo> deAlumno(Usuario alumno) {
-        return inscripciones.findByAlumnoIdOrderById(alumno.id).stream()
-                .map(i -> grupos.findById(i.grupoId).orElseThrow()).toList();
+        List<Long> ids = inscripciones.findByAlumnoIdOrderById(alumno.id).stream().map(i -> i.grupoId).toList();
+        if (ids.isEmpty()) return List.of();
+        java.util.Map<Long, Grupo> porId = new java.util.HashMap<>();
+        grupos.findAllById(ids).forEach(g -> porId.put(g.id, g));
+        return ids.stream().map(porId::get).filter(java.util.Objects::nonNull).toList();
     }
 
     public List<Usuario> alumnos(Long grupoId) {
-        return inscripciones.findByGrupoIdOrderById(grupoId).stream()
-                .map(i -> usuarios.findById(i.alumnoId).orElseThrow()).toList();
+        List<Long> ids = inscripciones.findByGrupoIdOrderById(grupoId).stream().map(i -> i.alumnoId).toList();
+        if (ids.isEmpty()) return List.of();
+        java.util.Map<Long, Usuario> porId = new java.util.HashMap<>();
+        usuarios.findAllById(ids).forEach(u -> porId.put(u.id, u));
+        return ids.stream().map(porId::get).filter(java.util.Objects::nonNull).toList();
     }
 
     public Usuario docente(Grupo g) {
