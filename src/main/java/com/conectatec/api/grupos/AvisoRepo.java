@@ -6,4 +6,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface AvisoRepo extends JpaRepository<Aviso, Long> {
     List<Aviso> findByGrupoIdOrderByIdDesc(Long grupoId);
+    List<Aviso> findByGrupoIdAndCreadoAfterOrderById(Long grupoId, java.time.Instant desde);
 }

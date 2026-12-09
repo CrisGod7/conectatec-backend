@@ -132,6 +132,7 @@ class TareasDocenteController {
             nueva.fecha = Texto.hoy();
             return nueva;
         });
+        e.actualizado = java.time.Instant.now();
         e.calificacion = c.calificacion();
         e.retroalimentacion = c.retroalimentacion() == null || c.retroalimentacion().isBlank()
                 ? null : Texto.obligatorio(c.retroalimentacion(), "retroalimentación", 1000);

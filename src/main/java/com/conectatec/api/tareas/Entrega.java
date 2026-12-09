@@ -15,4 +15,6 @@ public class Entrega {
     @Column(nullable = false) public LocalDate fecha;
     public Integer calificacion;
     @Column(length = 1000) public String retroalimentacion;
+    /** Última vez que el alumno entregó o el docente calificó. */
+    public java.time.Instant actualizado;
 }

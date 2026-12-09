@@ -74,6 +74,7 @@ class TareasAlumnoController {
         e.comentario = conArchivos && (envio.texto() == null || envio.texto().isBlank())
                 ? "Archivos adjuntos" : Texto.obligatorio(envio.texto(), "la respuesta", 2000);
         e.fecha = Texto.hoy();
+        e.actualizado = java.time.Instant.now();
         e = entregas.save(e);
         archivos.vincular(envio.archivos(), "ENTREGA", e.id, a);
     }

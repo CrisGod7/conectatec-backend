@@ -135,4 +135,24 @@ class FlujoTest {
         assertEquals(1, pedir(HttpMethod.GET, "/api/docente/tareas/" + t + "/entregas", doc, null)
                 .getBody().get(0).get("archivos").size());
     }
+
+    @Test
+    void novedades() {
+        String doc = login("docente@conectatec.mx");
+        String alu = login("alumno@conectatec.mx");
+        JsonNode grupo = pedir(HttpMethod.POST, "/api/docente/grupos", doc,
+                Map.of("nombre", "Novedades 1A", "materia", "N")).getBody();
+        long g = grupo.get("id").asLong();
+        pedir(HttpMethod.POST, "/api/estudiante/grupos", alu, Map.of("codigo", grupo.get("codigoUnion").asText()));
+        long desde = System.currentTimeMillis() - 1000;
+        pedir(HttpMethod.POST, "/api/docente/grupos/" + g + "/avisos", doc, Map.of("texto", "Aviso nuevo"));
+        JsonNode r = pedir(HttpMethod.GET, "/api/novedades?desde=" + desde, alu, null).getBody();
+        boolean hay = false;
+        for (JsonNode n : r.get("novedades")) if (n.get("tipo").asText().equals("AVISO")) hay = true;
+        assertEquals(true, hay);
+        // Sin novedades desde «ahora»
+        long ahora = r.get("ahora").asLong();
+        assertEquals(0, pedir(HttpMethod.GET, "/api/novedades?desde=" + ahora, alu, null).getBody().get("novedades").size());
+        assertEquals(401, pedir(HttpMethod.GET, "/api/novedades?desde=0", null, null).getStatusCode().value());
+    }
 }
