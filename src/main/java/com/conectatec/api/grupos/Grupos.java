@@ -34,6 +34,10 @@ public class Grupos {
         return grupos.findById(grupoId).orElseThrow(() -> ApiException.noEncontrado("el grupo"));
     }
 
+    public Grupo porId(Long id) {
+        return grupos.findById(id).orElseThrow(() -> ApiException.noEncontrado("el grupo"));
+    }
+
     public List<Grupo> deDocente(Usuario docente) {
         return grupos.findByDocenteIdOrderById(docente.id);
     }

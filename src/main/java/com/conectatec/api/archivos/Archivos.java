@@ -1,0 +1,100 @@
+package com.conectatec.api.archivos;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.conectatec.api.comun.ApiException;
+import com.conectatec.api.usuarios.Usuario;
+
+@Service
+public class Archivos {
+
+    public static final int MAXIMO_POR_ENVIO = 5;
+    static final long PESO_MAXIMO = 4L * 1024 * 1024;
+    private static final List<String> EXTENSIONES = List.of("pdf", "docx", "xlsx", "pptx", "jpg", "jpeg", "png", "zip");
+
+    public record ArchivoDto(Long id, String nombre, String extension, long peso, boolean imagen) {}
+
+    private final ArchivoRepo archivos;
+    private final ArchivoDatosRepo datos;
+    private final AdjuntoRepo adjuntos;
+    private final ObjectProvider<VisorArchivos> visores;
+
+    Archivos(ArchivoRepo archivos, ArchivoDatosRepo datos, AdjuntoRepo adjuntos, ObjectProvider<VisorArchivos> visores) {
+        this.archivos = archivos;
+        this.datos = datos;
+        this.adjuntos = adjuntos;
+        this.visores = visores;
+    }
+
+    @Transactional
+    ArchivoDto subir(Usuario dueno, String nombre, byte[] bytes) {
+        if (bytes == null || bytes.length == 0) throw ApiException.invalido("El archivo está vacío");
+        if (bytes.length > PESO_MAXIMO) throw ApiException.invalido("El archivo supera 4 MB");
+        String limpio = nombre == null ? "" : nombre.replaceAll("[\\\\/\\r\\n\"]", "_").trim();
+        if (limpio.isEmpty() || limpio.length() > 150) throw ApiException.invalido("Nombre de archivo no válido");
+        String ext = limpio.contains(".") ? limpio.substring(limpio.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
+        if (!EXTENSIONES.contains(ext)) throw ApiException.invalido("Formato no permitido");
+        Archivo a = new Archivo();
+        a.nombre = limpio;
+        a.extension = ext;
+        a.peso = bytes.length;
+        a.duenoId = dueno.id;
+        a.creado = Instant.now();
+        a = archivos.save(a);
+        ArchivoDatos d = new ArchivoDatos();
+        d.archivoId = a.id;
+        d.datos = bytes;
+        datos.save(d);
+        return dto(a);
+    }
+
+    /** Vincula archivos subidos por el mismo usuario; sustituye los vínculos anteriores. */
+    @Transactional
+    public void vincular(List<Long> ids, String tipo, Long refId, Usuario usuario) {
+        List<Long> lista = ids == null ? List.of() : ids.stream().distinct().toList();
+        if (lista.size() > MAXIMO_POR_ENVIO) throw ApiException.invalido("Máximo " + MAXIMO_POR_ENVIO + " archivos");
+        for (Long id : lista) {
+            Archivo a = archivos.findById(id).filter(x -> x.duenoId.equals(usuario.id))
+                    .orElseThrow(() -> ApiException.noEncontrado("el archivo " + id));
+            if (!adjuntos.findByArchivoId(a.id).isEmpty()) {
+                throw ApiException.invalido("El archivo " + id + " ya se usó");
+            }
+        }
+        adjuntos.deleteByTipoAndRefId(tipo, refId);
+        for (Long id : lista) {
+            Adjunto j = new Adjunto();
+            j.archivoId = id;
+            j.tipo = tipo;
+            j.refId = refId;
+            adjuntos.save(j);
+        }
+    }
+
+    public List<ArchivoDto> de(String tipo, Long refId) {
+        return adjuntos.findByTipoAndRefId(tipo, refId).stream()
+                .map(j -> archivos.findById(j.archivoId).orElseThrow()).map(Archivos::dto).toList();
+    }
+
+    Archivo paraDescargar(Long id, Usuario usuario) {
+        Archivo a = archivos.findById(id).orElseThrow(() -> ApiException.noEncontrado("el archivo"));
+        boolean permitido = a.duenoId.equals(usuario.id) || adjuntos.findByArchivoId(id).stream()
+                .anyMatch(j -> visores.orderedStream().anyMatch(v -> v.puedeVer(j.tipo, j.refId, usuario)));
+        if (!permitido) throw ApiException.noEncontrado("el archivo");
+        return a;
+    }
+
+    byte[] bytes(Long id) {
+        return datos.findById(id).orElseThrow().datos;
+    }
+
+    static ArchivoDto dto(Archivo a) {
+        boolean imagen = a.extension.equals("jpg") || a.extension.equals("jpeg") || a.extension.equals("png");
+        return new ArchivoDto(a.id, a.nombre, a.extension, a.peso, imagen);
+    }
+}

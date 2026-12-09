@@ -4,6 +4,8 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 
+import com.conectatec.api.archivos.Archivos;
+import com.conectatec.api.archivos.Archivos.ArchivoDto;
 import com.conectatec.api.comun.Texto;
 import com.conectatec.api.grupos.Grupo;
 import com.conectatec.api.grupos.Grupos;
@@ -20,17 +22,20 @@ class Vistas implements ResumenTareas {
     record TareaDto(Long id, String titulo, String tipo, String estado, Long grupoId, Long bloqueId,
                     String fechaPublicacion, String fechaVence, int totalAlumnos, int entregadas) {}
     record EntregaDto(Long alumnoId, String alumnoNombre, String alumnoIniciales, int estado,
-                      String fechaEntrega, Integer calificacion, String comentario) {}
+                      String fechaEntrega, Integer calificacion, String comentario, List<ArchivoDto> archivos) {}
     record TareaAlumnoDto(Long id, String titulo, String tipo, String estado, Long grupoId, String nombreGrupo,
                           String materia, String docente, Long bloqueId, String nombreBloque, String fechaVence,
-                          Double calificacion, String retroalimentacion, String descripcion) {}
+                          Double calificacion, String retroalimentacion, String descripcion,
+                          List<ArchivoDto> archivos, List<ArchivoDto> misArchivos) {}
 
     private final TareaRepo tareas;
     private final EntregaRepo entregas;
     private final BloqueRepo bloques;
     private final Grupos grupos;
+    private final Archivos archivos;
 
-    Vistas(TareaRepo tareas, EntregaRepo entregas, BloqueRepo bloques, Grupos grupos) {
+    Vistas(TareaRepo tareas, EntregaRepo entregas, BloqueRepo bloques, Grupos grupos, Archivos archivos) {
+        this.archivos = archivos;
         this.tareas = tareas;
         this.entregas = entregas;
         this.bloques = bloques;
@@ -56,11 +61,11 @@ class Vistas implements ResumenTareas {
     EntregaDto entrega(Usuario a, Entrega e) {
         String nombre = a.nombreCompleto();
         if (e == null) {
-            return new EntregaDto(a.id, nombre, Texto.iniciales(nombre), SIN_ENTREGAR, null, null, null);
+            return new EntregaDto(a.id, nombre, Texto.iniciales(nombre), SIN_ENTREGAR, null, null, null, List.of());
         }
         return new EntregaDto(a.id, nombre, Texto.iniciales(nombre),
                 e.calificacion == null ? ENTREGADA : CALIFICADA,
-                Texto.fecha(e.fecha), e.calificacion, e.comentario);
+                Texto.fecha(e.fecha), e.calificacion, e.comentario, archivos.de("ENTREGA", e.id));
     }
 
     TareaAlumnoDto paraAlumno(Tarea t, Grupo g, Usuario alumno) {
@@ -71,7 +76,8 @@ class Vistas implements ResumenTareas {
                 grupos.docente(g).nombreCompleto(), t.bloqueId,
                 bloques.findById(t.bloqueId).map(b -> b.nombre).orElse(""), Texto.fecha(t.vence),
                 e == null || e.calificacion == null ? null : e.calificacion.doubleValue(),
-                e == null ? null : e.retroalimentacion, t.descripcion);
+                e == null ? null : e.retroalimentacion, t.descripcion,
+                archivos.de("TAREA", t.id), e == null ? List.of() : archivos.de("ENTREGA", e.id));
     }
 
     @Override

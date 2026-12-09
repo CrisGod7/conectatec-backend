@@ -7,6 +7,7 @@ import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import com.conectatec.api.archivos.Archivos;
 import com.conectatec.api.comun.ApiException;
 import com.conectatec.api.comun.Texto;
 import com.conectatec.api.grupos.Grupo;
@@ -20,7 +21,7 @@ import com.conectatec.api.usuarios.Usuario;
 class TareasDocenteController {
 
     record NuevoBloque(String nombre) {}
-    record NuevaTarea(String titulo, String tipo, String descripcion, String fechaVence) {}
+    record NuevaTarea(String titulo, String tipo, String descripcion, String fechaVence, List<Long> archivos) {}
     record Calificacion(Integer calificacion, String retroalimentacion) {}
     record BloqueDto(Long id, int numero, String nombre, int totalTareas, int enCurso) {}
     record PendienteDto(Vistas.EntregaDto entrega, Vistas.TareaDto tarea, String nombreGrupo) {}
@@ -34,10 +35,12 @@ class TareasDocenteController {
     private final EntregaRepo entregas;
     private final Grupos grupos;
     private final Vistas vistas;
+    private final Archivos archivos;
     private final Acceso acceso;
 
     TareasDocenteController(BloqueRepo bloques, TareaRepo tareas, EntregaRepo entregas,
-                            Grupos grupos, Vistas vistas, Acceso acceso) {
+                            Grupos grupos, Vistas vistas, Archivos archivos, Acceso acceso) {
+        this.archivos = archivos;
         this.bloques = bloques;
         this.tareas = tareas;
         this.entregas = entregas;
@@ -82,7 +85,8 @@ class TareasDocenteController {
     @ResponseStatus(HttpStatus.CREATED)
     Vistas.TareaDto publicar(@RequestHeader("Authorization") String auth, @PathVariable Long grupoId,
                              @PathVariable Long bloqueId, @RequestBody NuevaTarea n) {
-        grupos.delDocente(grupoId, docente(auth));
+        Usuario docente = docente(auth);
+        grupos.delDocente(grupoId, docente);
         bloques.findById(bloqueId).filter(b -> b.grupoId.equals(grupoId))
                 .orElseThrow(() -> ApiException.noEncontrado("el bloque"));
         Tarea t = new Tarea();
@@ -95,7 +99,9 @@ class TareasDocenteController {
                 ? "" : Texto.obligatorio(n.descripcion(), "descripción", 2000);
         t.publicada = Texto.hoy();
         t.vence = Texto.leerFecha(n.fechaVence());
-        return vistas.tarea(tareas.save(t));
+        t = tareas.save(t);
+        archivos.vincular(n.archivos(), "TAREA", t.id, docente);
+        return vistas.tarea(t);
     }
 
     @GetMapping("/tareas/{tareaId}")

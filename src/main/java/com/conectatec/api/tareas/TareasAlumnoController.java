@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import com.conectatec.api.archivos.Archivos;
 import com.conectatec.api.comun.ApiException;
 import com.conectatec.api.comun.Texto;
 import com.conectatec.api.grupos.Grupo;
@@ -18,7 +19,7 @@ import com.conectatec.api.usuarios.Usuario;
 @RequestMapping("/api/estudiante")
 class TareasAlumnoController {
 
-    record Envio(String texto) {}
+    record Envio(String texto, List<Long> archivos) {}
     record ResumenDto(int totalGrupos, int tareasPendientes, int tareasEntregadas, int tareasCalificadas,
                       double promedioGeneral, List<Vistas.TareaAlumnoDto> proximasTareas) {}
 
@@ -26,9 +27,11 @@ class TareasAlumnoController {
     private final EntregaRepo entregas;
     private final Grupos grupos;
     private final Vistas vistas;
+    private final Archivos archivos;
     private final Acceso acceso;
 
-    TareasAlumnoController(TareaRepo tareas, EntregaRepo entregas, Grupos grupos, Vistas vistas, Acceso acceso) {
+    TareasAlumnoController(TareaRepo tareas, EntregaRepo entregas, Grupos grupos, Vistas vistas, Archivos archivos, Acceso acceso) {
+        this.archivos = archivos;
         this.tareas = tareas;
         this.entregas = entregas;
         this.grupos = grupos;
@@ -69,7 +72,8 @@ class TareasAlumnoController {
         e.alumnoId = a.id;
         e.comentario = Texto.obligatorio(envio.texto(), "la respuesta", 2000);
         e.fecha = Texto.hoy();
-        entregas.save(e);
+        e = entregas.save(e);
+        archivos.vincular(envio.archivos(), "ENTREGA", e.id, a);
     }
 
     @GetMapping("/resumen")

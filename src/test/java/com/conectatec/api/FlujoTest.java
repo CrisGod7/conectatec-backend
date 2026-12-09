@@ -58,16 +58,81 @@ class FlujoTest {
         assertEquals(204, pedir(HttpMethod.PUT, "/api/estudiante/tareas/" + t + "/entrega", alu,
                 Map.of("texto", "Mi respuesta")).getStatusCode().value());
         JsonNode pendientes = pedir(HttpMethod.GET, "/api/docente/por-calificar", doc, null).getBody();
-        assertEquals(1, pendientes.size());
-
-        long alumnoId = pendientes.get(0).get("entrega").get("alumnoId").asLong();
+        long alumnoId = 0;
+        for (JsonNode p : pendientes) if (p.get("tarea").get("id").asLong() == t) alumnoId = p.get("entrega").get("alumnoId").asLong();
+        assertEquals(true, alumnoId > 0);
         assertEquals(204, pedir(HttpMethod.PUT, "/api/docente/tareas/" + t + "/entregas/" + alumnoId, doc,
                 Map.of("calificacion", 95, "retroalimentacion", "Bien")).getStatusCode().value());
 
         JsonNode vista = pedir(HttpMethod.GET, "/api/estudiante/tareas/" + t, alu, null).getBody();
         assertEquals("CALIFICADA", vista.get("estado").asText());
         assertEquals(95.0, vista.get("calificacion").asDouble());
-        assertEquals(1, pedir(HttpMethod.GET, "/api/docente/resumen", doc, null)
-                .getBody().get("entregasPorEstado").get(0).asInt());
+        assertEquals(true, pedir(HttpMethod.GET, "/api/docente/resumen", doc, null)
+                .getBody().get("entregasPorEstado").get(0).asInt() >= 1);
+    }
+
+    @Test
+    void chatAvisosYArchivos() {
+        String doc = login("docente@conectatec.mx");
+        String alu = login("alumno@conectatec.mx");
+        JsonNode grupo = pedir(HttpMethod.POST, "/api/docente/grupos", doc,
+                Map.of("nombre", "Redes 5A", "materia", "Redes")).getBody();
+        long g = grupo.get("id").asLong();
+        pedir(HttpMethod.POST, "/api/estudiante/grupos", alu, Map.of("codigo", grupo.get("codigoUnion").asText()));
+
+        // Avisos
+        assertEquals(201, pedir(HttpMethod.POST, "/api/docente/grupos/" + g + "/avisos", doc,
+                Map.of("texto", "Mañana no hay clase")).getStatusCode().value());
+        assertEquals("Mañana no hay clase", pedir(HttpMethod.GET, "/api/estudiante/grupos/" + g + "/avisos", alu, null)
+                .getBody().get(0).get("texto").asText());
+
+        // Chat de grupo
+        JsonNode salasAlumno = pedir(HttpMethod.GET, "/api/chat/salas", alu, null).getBody();
+        long sala = 0;
+        for (JsonNode s : salasAlumno) if (s.get("tipo").asText().equals("GRUPO") && s.get("nombre").asText().equals("Redes 5A")) sala = s.get("id").asLong();
+        assertEquals(201, pedir(HttpMethod.POST, "/api/chat/salas/" + sala + "/mensajes", doc,
+                Map.of("texto", "Hola grupo")).getStatusCode().value());
+        JsonNode docSalas = pedir(HttpMethod.GET, "/api/chat/salas", doc, null).getBody();
+        int noLeidos = 0;
+        for (JsonNode s : salasAlumno) { }
+        for (JsonNode s : pedir(HttpMethod.GET, "/api/chat/salas", alu, null).getBody()) if (s.get("id").asLong() == sala) noLeidos = s.get("noLeidos").asInt();
+        assertEquals(1, noLeidos);
+        JsonNode msgs = pedir(HttpMethod.GET, "/api/chat/salas/" + sala + "/mensajes?despues=0", alu, null).getBody();
+        assertEquals(1, msgs.size());
+        assertEquals(false, msgs.get(0).get("esMio").asBoolean());
+        assertEquals(0, pedir(HttpMethod.GET, "/api/chat/no-leidos", alu, null).getBody().get("total").asInt());
+
+        // Privado: solo docente y alumno del mismo grupo
+        long alumnoId = msgs.size() == 0 ? 0 : pedir(HttpMethod.GET, "/api/docente/grupos/" + g + "/miembros", doc, null)
+                .getBody().get(0).get("id").asLong();
+        assertEquals(200, pedir(HttpMethod.POST, "/api/chat/privado", doc, Map.of("usuarioId", alumnoId)).getStatusCode().value());
+        assertEquals(403, pedir(HttpMethod.POST, "/api/chat/privado", doc, Map.of("usuarioId", 1)).getStatusCode().value());
+
+        // Archivos: el alumno sube y adjunta a una entrega; el docente lo descarga; otro alumno no
+        long b = pedir(HttpMethod.POST, "/api/docente/grupos/" + g + "/bloques", doc, Map.of("nombre", "B")).getBody().get("id").asLong();
+        long t = pedir(HttpMethod.POST, "/api/docente/grupos/" + g + "/bloques/" + b + "/tareas", doc,
+                Map.of("titulo", "Lab", "tipo", "TAREA", "fechaVence", "31/12/2099")).getBody().get("id").asLong();
+        HttpHeaders h = new HttpHeaders();
+        h.setBearerAuth(alu);
+        h.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+        ResponseEntity<JsonNode> subida = http.exchange("/api/archivos?nombre=lab.pdf", HttpMethod.POST,
+                new HttpEntity<>("contenido".getBytes(), h), JsonNode.class);
+        assertEquals(201, subida.getStatusCode().value());
+        long archivo = subida.getBody().get("id").asLong();
+        assertEquals(204, pedir(HttpMethod.PUT, "/api/estudiante/tareas/" + t + "/entrega", alu,
+                Map.of("texto", "listo", "archivos", java.util.List.of(archivo))).getStatusCode().value());
+        HttpHeaders hd = new HttpHeaders();
+        hd.setBearerAuth(doc);
+        assertEquals(200, http.exchange("/api/archivos/" + archivo, HttpMethod.GET, new HttpEntity<>(hd), byte[].class).getStatusCode().value());
+        String otro = pedir(HttpMethod.POST, "/api/auth/registro", null, Map.of("nombre", "Otro", "apellidos", "Alumno",
+                "numeroControl", "X1", "email", "otro@x.mx", "password", "Prueba1234")).getBody().get("token").asText();
+        HttpHeaders ho = new HttpHeaders();
+        ho.setBearerAuth(otro);
+        assertEquals(404, http.exchange("/api/archivos/" + archivo, HttpMethod.GET, new HttpEntity<>(ho), String.class).getStatusCode().value());
+        h.set("X-Test", "1");
+        assertEquals(400, http.exchange("/api/archivos?nombre=virus.exe", HttpMethod.POST,
+                new HttpEntity<>("x".getBytes(), h), JsonNode.class).getStatusCode().value());
+        assertEquals(1, pedir(HttpMethod.GET, "/api/docente/tareas/" + t + "/entregas", doc, null)
+                .getBody().get(0).get("archivos").size());
     }
 }
