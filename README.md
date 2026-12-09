@@ -4,7 +4,7 @@ Monolito modular en `backend/` (Spring Boot 3.5, Java 17, JPA, TiDB/MySQL). Sin 
 
 ## Despliegue
 
-API en Render (Docker, plan gratis): https://conectatec-api.onrender.com — se despliega sola con cada push a `main`. Variables `DB_*` configuradas en Render. El plan gratis se duerme tras 15 min sin uso y tarda cerca de 1 minuto en despertar: abrir la app un poco antes de una demo.
+API en Render (Docker, plan gratis): https://conectatec-api.onrender.com — NO se redespliega solo: tras un push hay que lanzar el deploy (Render → Manual Deploy, o `trigger_deploy` desde Claude Code). Variables `DB_*` configuradas en Render. El plan gratis se duerme tras 15 min sin uso y tarda cerca de 1 minuto en despertar: abrir la app un poco antes de una demo.
 
 ## Módulos (`backend/src/main/java/com/conectatec/api/`)
 
@@ -13,7 +13,9 @@ API en Render (Docker, plan gratis): https://conectatec-api.onrender.com — se 
 | `comun` | errores JSON `{status, mensaje}`, utilidades de texto y fecha | — |
 | `usuarios` | registro, login, sesiones, administración de cuentas, cuentas iniciales | comun |
 | `grupos` | grupos, inscripción por código TC-XXXX | usuarios |
-| `tareas` | bloques, tareas, entregas, calificación, resúmenes | grupos |
+| `archivos` | subida y descarga de archivos (guardados en TiDB, máx. 4 MB; pdf, docx, xlsx, pptx, jpg, png, zip) | usuarios |
+| `tareas` | bloques, tareas, entregas, calificación, resúmenes | grupos, archivos |
+| `chat` | salas de grupo y privadas docente–alumno, mensajes, no leídos | grupos, archivos |
 
 `grupos` no conoce a `tareas`: usa la interfaz `ResumenTareas`, que implementa `tareas`.
 
@@ -61,6 +63,23 @@ Todas llevan `Authorization: Bearer <token>`, salvo login y registro. Los JSON u
 
 Estados calculados en el servidor: tarea del docente `EN_CURSO` / `VENCIDA` / `COMPLETADA` (todos calificados); tarea del alumno `PENDIENTE` / `ENTREGADA` / `CALIFICADA` / `VENCIDA`.
 
+### Avisos, chat y archivos
+
+| Método y ruta | Rol | Descripción |
+|---|---|---|
+| POST/GET `/api/docente/grupos/{id}/avisos` `{texto}` | DOCENTE | publicar y listar avisos del grupo |
+| GET `/api/estudiante/grupos/{id}/avisos` | ESTUDIANTE | avisos del grupo |
+| GET `/api/chat/salas` | cualquiera | salas de grupo (se crean al primer uso) y privadas, con `noLeidos` |
+| POST `/api/chat/privado` `{usuarioId}` | cualquiera | abre sala docente–alumno (solo si comparten grupo; si no, 403) |
+| GET `/api/chat/salas/{id}/mensajes?despues=N` | miembros | mensajes con id > N; los marca leídos. La app consulta cada 4 s |
+| POST `/api/chat/salas/{id}/mensajes` `{texto, archivos:[id]}` | miembros | enviar |
+| GET `/api/chat/no-leidos` | cualquiera | `{total}` para el punto de la pestaña Chat |
+| POST `/api/archivos?nombre=x.pdf` (cuerpo = bytes) | cualquiera | sube un archivo (≤ 4 MB); devuelve `{id,nombre,extension,peso,imagen}` |
+| GET `/api/archivos/{id}` | quien pueda verlo | descarga; 404 si no tiene acceso |
+
+Los archivos se suben primero y luego se enlazan por id al crear una tarea (`archivos` en el cuerpo), entregar (`archivos`) o enviar un mensaje. Cada módulo decide quién ve sus archivos (`VisorArchivos`).
+El chat no es en tiempo real (sin WebSocket): consulta periódica.
+
 ## App Android
 
 - `data/network/ApiService` define las llamadas; `BASE_URL` sale de `app/build.gradle.kts` (debug `http://10.0.2.2:8080/`, cambiable con `-PapiUrl=https://.../`). Un interceptor agrega el token.
@@ -70,7 +89,7 @@ Estados calculados en el servidor: tarea del docente `EN_CURSO` / `VENCIDA` / `C
 
 ## Pendiente
 
-- Chat, avisos, archivos adjuntos y notificaciones (la app los muestra con datos de prueba o los oculta).
+- Notificaciones push y chat en tiempo real (hoy es consulta cada 4 s). Los avisos del alumno se ven en el detalle del grupo.
 - Pantallas de Admin: siguen leyendo `DatosPruebaAdmin`; ya existe `GET /api/usuarios`.
 - Renovación de token: vence a los 7 días y la app manda a iniciar sesión al recibir 401.
 - Semestre y carrera del alumno se devuelven como «Sin registrar».
