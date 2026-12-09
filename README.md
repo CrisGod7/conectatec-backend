@@ -78,6 +78,11 @@ Estados calculados en el servidor: tarea del docente `EN_CURSO` / `VENCIDA` / `C
 | GET `/api/archivos/{id}` | quien pueda verlo | descarga; 404 si no tiene acceso |
 
 Los archivos se suben primero y luego se enlazan por id al crear una tarea (`archivos` en el cuerpo), entregar (`archivos`) o enviar un mensaje. Cada módulo decide quién ve sus archivos (`VisorArchivos`).
+### Notificaciones (locales, sin Firebase)
+
+`GET /api/novedades?desde=<ms>` devuelve `{ahora, novedades:[{id,tipo,titulo,texto}]}` con lo nuevo desde ese instante: mensajes de chat, avisos (alumno), entregas nuevas (docente) y calificaciones (alumno). Máximo 1 hora hacia atrás. La app guarda `ahora` y lo manda en la siguiente consulta.
+En la app, `NovedadesWorker` (WorkManager) consulta cada ~2 min encadenado y cada 15 min como respaldo, y muestra la notificación solo si la app no está a la vista. Android puede retrasarlo en segundo plano. Se cancela al cerrar sesión. Límite: no es push instantáneo; para eso haría falta FCM.
+
 El chat no es en tiempo real (sin WebSocket): consulta periódica.
 
 ## App Android
@@ -89,7 +94,7 @@ El chat no es en tiempo real (sin WebSocket): consulta periódica.
 
 ## Pendiente
 
-- Notificaciones push y chat en tiempo real (hoy es consulta cada 4 s). Los avisos del alumno se ven en el detalle del grupo.
+- Push instantáneo (FCM) y chat en tiempo real (hoy es consulta cada 4 s). Los avisos del alumno se ven en el detalle del grupo.
 - Pantallas de Admin: siguen leyendo `DatosPruebaAdmin`; ya existe `GET /api/usuarios`.
 - Renovación de token: vence a los 7 días y la app manda a iniciar sesión al recibir 401.
 - Semestre y carrera del alumno se devuelven como «Sin registrar».
