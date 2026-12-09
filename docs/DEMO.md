@@ -4,7 +4,7 @@ El servicio gratis de Render se duerme a los 15 minutos sin tráfico y tarda cer
 
 ## Mantenerlo despierto desde esta PC
 
-Un temporizador de systemd (usuario) lo ejecuta cada 10 minutos y **se apaga solo** al pasar `LIMITE` (por defecto 2026-12-09 12:00).
+Un temporizador de systemd (usuario) lo ejecuta cada 5 minutos y **se apaga solo** al pasar `LIMITE` (por defecto 2026-12-09 12:00).
 
 ```bash
 systemctl --user list-timers conectatec-despierto.timer   # ver cuándo corre
