@@ -71,6 +71,6 @@ class GruposAlumnoController {
         String fecha = inscripciones.findByGrupoIdAndAlumnoId(g.id, alumno.id)
                 .map(i -> Texto.fecha(i.fecha)).orElse(null);
         return new GrupoDto(g.id, g.nombre, g.materia, docente, Texto.iniciales(docente),
-                grupos.alumnos(g.id).size(), fecha);
+                grupos.totalAlumnos(g.id), fecha);
     }
 }

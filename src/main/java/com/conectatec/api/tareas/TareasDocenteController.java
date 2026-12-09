@@ -172,8 +172,9 @@ class TareasDocenteController {
     List<PendienteDto> porCalificar(@RequestHeader("Authorization") String auth) {
         List<PendienteDto> lista = new ArrayList<>();
         for (Grupo g : grupos.deDocente(docente(auth))) {
+            List<Usuario> delGrupo = grupos.alumnos(g.id);
             for (Tarea t : tareas.findByGrupoIdOrderByVence(g.id)) {
-                List<Vistas.EntregaDto> filas = vistas.entregas(t);
+                List<Vistas.EntregaDto> filas = vistas.entregas(t, delGrupo, true);
                 Vistas.TareaDto dto = vistas.tarea(t, filas);
                 for (Vistas.EntregaDto e : filas) {
                     if (e.estado() == Vistas.ENTREGADA) lista.add(new PendienteDto(e, dto, g.nombre));
@@ -190,10 +191,11 @@ class TareasDocenteController {
         int[] porTipo = new int[4], porEstado = new int[3], rangos = new int[4];
         Set<Long> alumnos = new java.util.HashSet<>();
         for (Grupo g : mios) {
-            grupos.alumnos(g.id).forEach(a -> alumnos.add(a.id));
+            List<Usuario> delGrupo = grupos.alumnos(g.id);
+            delGrupo.forEach(a -> alumnos.add(a.id));
             for (Tarea t : tareas.findByGrupoIdOrderByVence(g.id)) {
                 porTipo[TIPOS.indexOf(t.tipo)]++;
-                List<Vistas.EntregaDto> filas = vistas.entregas(t, false);
+                List<Vistas.EntregaDto> filas = vistas.entregas(t, delGrupo, false);
                 if (vistas.tarea(t, filas).estado().equals("EN_CURSO")) enCurso++;
                 for (Vistas.EntregaDto e : filas) {
                     if (e.estado() == Vistas.CALIFICADA) {

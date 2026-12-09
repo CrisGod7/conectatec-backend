@@ -8,6 +8,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,11 @@ public class Acceso {
     private final SesionRepo sesiones;
     private final UsuarioRepo usuarios;
     private final SecureRandom azar = new SecureRandom();
+
+    /** Evita dos consultas a la base en cada petición; se vacía cuando cambia una cuenta o se cierra sesión. */
+    private static final Duration MEMORIA = Duration.ofSeconds(30);
+    private record Recordada(Usuario usuario, Instant sesionExpira, Instant caduca) {}
+    private final Map<String, Recordada> recordadas = new ConcurrentHashMap<>();
 
     public static final Duration VIGENCIA_SESION = VIGENCIA;
 
@@ -43,6 +50,7 @@ public class Acceso {
     }
 
     void cerrar(String authorization) {
+        invalidar();
         if (authorization != null && authorization.startsWith("Bearer ")) {
             sesiones.findById(hash(authorization.substring(7))).ifPresent(sesiones::delete);
         }
@@ -52,15 +60,27 @@ public class Acceso {
     public Usuario exigir(String authorization, Rol... permitidos) {
         ApiException sinSesion = new ApiException(HttpStatus.UNAUTHORIZED, "Inicia sesión de nuevo");
         if (authorization == null || !authorization.startsWith("Bearer ")) throw sinSesion;
-        Sesion s = sesiones.findById(hash(authorization.substring(7)))
-                .filter(x -> x.expira.isAfter(Instant.now()))
-                .orElseThrow(() -> sinSesion);
-        Usuario u = usuarios.findById(s.usuarioId).filter(x -> x.activo).orElseThrow(() -> sinSesion);
+        String clave = hash(authorization.substring(7));
+        Instant ahora = Instant.now();
+        Recordada memo = recordadas.get(clave);
+        Usuario u;
+        if (memo != null && memo.caduca().isAfter(ahora) && memo.sesionExpira().isAfter(ahora)) {
+            u = memo.usuario();
+        } else {
+            Sesion s = sesiones.findById(clave).filter(x -> x.expira.isAfter(ahora)).orElseThrow(() -> sinSesion);
+            u = usuarios.findById(s.usuarioId).filter(x -> x.activo).orElseThrow(() -> sinSesion);
+            recordadas.put(clave, new Recordada(u, s.expira, ahora.plus(MEMORIA)));
+        }
         for (Rol r : permitidos) {
             if (u.rol == r) return u;
         }
         if (permitidos.length == 0) return u;
         throw new ApiException(HttpStatus.FORBIDDEN, "No tienes permiso para esta operación");
+    }
+
+    /** Olvida las sesiones en memoria: cambió un rol, se desactivó o eliminó una cuenta, o se cerró una sesión. */
+    public void invalidar() {
+        recordadas.clear();
     }
 
     private static String hash(String token) {

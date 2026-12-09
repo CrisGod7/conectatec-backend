@@ -82,7 +82,7 @@ class GruposDocenteController {
     }
 
     private GrupoDto dto(Grupo g) {
-        return new GrupoDto(g.id, g.nombre, g.materia, grupos.alumnos(g.id).size(), Texto.fecha(g.creado),
+        return new GrupoDto(g.id, g.nombre, g.materia, grupos.totalAlumnos(g.id), Texto.fecha(g.creado),
                 g.codigo, g.activo, tareas.totalTareas(g.id), tareas.porCalificar(g.id));
     }
 }

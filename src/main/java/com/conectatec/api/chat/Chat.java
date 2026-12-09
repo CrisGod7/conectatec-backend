@@ -162,7 +162,7 @@ class Chat implements VisorArchivos {
         if (s.tipo.equals("GRUPO")) {
             Grupo g = grupos.porId(s.grupoId);
             nombre = g.nombre;
-            miembros = grupos.alumnos(g.id).size() + 1;
+            miembros = grupos.totalAlumnos(g.id) + 1;
         } else {
             Usuario otro = usuarios.findById(u.id.equals(s.usuarioA) ? s.usuarioB : s.usuarioA).orElseThrow();
             nombre = otro.nombreCompleto();

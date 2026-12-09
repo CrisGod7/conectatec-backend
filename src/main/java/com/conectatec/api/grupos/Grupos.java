@@ -50,6 +50,10 @@ public class Grupos {
         return ids.stream().map(porId::get).filter(java.util.Objects::nonNull).toList();
     }
 
+    public int totalAlumnos(Long grupoId) {
+        return (int) inscripciones.countByGrupoId(grupoId);
+    }
+
     public List<Usuario> alumnos(Long grupoId) {
         List<Long> ids = inscripciones.findByGrupoIdOrderById(grupoId).stream().map(i -> i.alumnoId).toList();
         if (ids.isEmpty()) return List.of();

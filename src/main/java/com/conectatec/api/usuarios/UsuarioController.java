@@ -40,6 +40,8 @@ class UsuarioController {
         Usuario u = usuarios.findById(id).orElseThrow(() -> ApiException.noEncontrado("el usuario"));
         if (c.rol() != null) u.rol = c.rol();
         if (c.activo() != null) u.activo = c.activo();
-        return UsuarioDto.de(usuarios.save(u));
+        UsuarioDto dto = UsuarioDto.de(usuarios.save(u));
+        acceso.invalidar();
+        return dto;
     }
 }

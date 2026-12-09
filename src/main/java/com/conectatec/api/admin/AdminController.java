@@ -181,12 +181,14 @@ class AdminController {
             throw new ApiException(HttpStatus.CONFLICT, "Primero elimina los grupos de este docente");
         }
         sesiones.deleteByUsuarioId(id);
+        acceso.invalidar();
         inscripciones.deleteByAlumnoId(id);
         entregas.deleteByAlumnoId(id);
         lecturas.deleteByUsuarioId(id);
         for (Sala s : salas.findByUsuarioAOrUsuarioB(id, id)) borrarSala(s.id);
         mensajes.deleteByAutorId(id);
         usuarios.deleteById(id);
+        acceso.invalidar();
     }
 
     private void borrarSala(Long salaId) {

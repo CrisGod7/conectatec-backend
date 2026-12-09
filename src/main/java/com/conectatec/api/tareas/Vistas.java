@@ -64,9 +64,14 @@ class Vistas implements ResumenTareas {
 
     /** Dos consultas por tarea, sin importar cuántos alumnos haya. Sin archivos es más barato. */
     List<EntregaDto> entregas(Tarea t, boolean conArchivos) {
+        return entregas(t, grupos.alumnos(t.grupoId), conArchivos);
+    }
+
+    /** Igual, para quien ya cargó los alumnos del grupo y los reutiliza en todas sus tareas. */
+    List<EntregaDto> entregas(Tarea t, List<Usuario> alumnosDelGrupo, boolean conArchivos) {
         Map<Long, Entrega> porAlumno = new HashMap<>();
         entregas.findByTareaId(t.id).forEach(e -> porAlumno.put(e.alumnoId, e));
-        return grupos.alumnos(t.grupoId).stream()
+        return alumnosDelGrupo.stream()
                 .map(a -> entrega(a, porAlumno.get(a.id), conArchivos))
                 .toList();
     }
@@ -121,9 +126,7 @@ class Vistas implements ResumenTareas {
 
     @Override
     public int porCalificar(Long grupoId) {
-        return (int) tareas.findByGrupoIdOrderByVence(grupoId).stream()
-                .flatMap(t -> entregas(t, false).stream())
-                .filter(e -> e.estado() == ENTREGADA)
-                .count();
+        List<Long> ids = tareas.findByGrupoIdOrderByVence(grupoId).stream().map(t -> t.id).toList();
+        return ids.isEmpty() ? 0 : (int) entregas.countByTareaIdInAndCalificacionIsNull(ids);
     }
 }
