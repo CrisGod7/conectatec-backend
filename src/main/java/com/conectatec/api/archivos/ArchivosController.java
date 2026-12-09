@@ -31,6 +31,29 @@ class ArchivosController {
         return archivos.subir(acceso.exigir(auth), nombre, bytes);
     }
 
+    record FotoDto(Long archivoId) {}
+    record NuevaFoto(Long archivoId) {}
+
+    /** Foto de perfil propia: {archivoId: null} si no tiene. */
+    @GetMapping("/foto-perfil")
+    FotoDto miFoto(@RequestHeader("Authorization") String auth) {
+        Archivos.ArchivoDto f = archivos.foto(acceso.exigir(auth));
+        return new FotoDto(f == null ? null : f.id());
+    }
+
+    /** Usa un archivo ya subido (JPG o PNG) como foto de perfil; la anterior se borra. */
+    @PutMapping("/foto-perfil")
+    FotoDto cambiarFoto(@RequestHeader("Authorization") String auth, @RequestBody NuevaFoto nueva) {
+        if (nueva == null || nueva.archivoId() == null) throw com.conectatec.api.comun.ApiException.invalido("Falta la foto");
+        return new FotoDto(archivos.fijarFoto(acceso.exigir(auth), nueva.archivoId()).id());
+    }
+
+    @DeleteMapping("/foto-perfil")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void quitarFoto(@RequestHeader("Authorization") String auth) {
+        archivos.quitarFoto(acceso.exigir(auth));
+    }
+
     @GetMapping("/{id}")
     ResponseEntity<byte[]> descargar(@RequestHeader("Authorization") String auth, @PathVariable Long id) {
         Archivo a = archivos.paraDescargar(id, acceso.exigir(auth));

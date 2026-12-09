@@ -15,6 +15,7 @@ import com.conectatec.api.usuarios.Usuario;
 public class Archivos {
 
     public static final int MAXIMO_POR_ENVIO = 5;
+    static final String TIPO_FOTO = "FOTO";
     static final long PESO_MAXIMO = 4L * 1024 * 1024;
     private static final List<String> EXTENSIONES = List.of("pdf", "docx", "xlsx", "pptx", "jpg", "jpeg", "png", "zip");
 
@@ -82,6 +83,45 @@ public class Archivos {
         java.util.Map<Long, Archivo> porId = new java.util.HashMap<>();
         archivos.findAllById(ids).forEach(a -> porId.put(a.id, a));
         return ids.stream().map(porId::get).filter(java.util.Objects::nonNull).map(Archivos::dto).toList();
+    }
+
+    /** Foto de perfil del usuario, si tiene. Solo imágenes subidas por él mismo. */
+    @Transactional
+    public ArchivoDto fijarFoto(Usuario usuario, Long archivoId) {
+        Archivo a = archivos.findById(archivoId).filter(x -> x.duenoId.equals(usuario.id))
+                .orElseThrow(() -> ApiException.noEncontrado("el archivo"));
+        if (!dto(a).imagen()) throw ApiException.invalido("La foto debe ser JPG o PNG");
+        List<Long> anteriores = adjuntos.findByTipoAndRefId(TIPO_FOTO, usuario.id).stream()
+                .map(j -> j.archivoId).filter(id -> !id.equals(archivoId)).toList();
+        adjuntos.deleteByTipoAndRefId(TIPO_FOTO, usuario.id);
+        Adjunto j = new Adjunto();
+        j.archivoId = archivoId;
+        j.tipo = TIPO_FOTO;
+        j.refId = usuario.id;
+        adjuntos.save(j);
+        anteriores.forEach(this::borrar);
+        return dto(a);
+    }
+
+    public ArchivoDto foto(Usuario usuario) {
+        return de(TIPO_FOTO, usuario.id).stream().findFirst().orElse(null);
+    }
+
+    @Transactional
+    public void quitarFoto(Usuario usuario) {
+        List<Long> ids = adjuntos.findByTipoAndRefId(TIPO_FOTO, usuario.id).stream().map(j -> j.archivoId).toList();
+        adjuntos.deleteByTipoAndRefId(TIPO_FOTO, usuario.id);
+        ids.forEach(this::borrar);
+    }
+
+    /** Ids de usuario que tienen foto de perfil. */
+    public java.util.Set<Long> conFoto() {
+        return adjuntos.findByTipo(TIPO_FOTO).stream().map(j -> j.refId).collect(java.util.stream.Collectors.toSet());
+    }
+
+    private void borrar(Long archivoId) {
+        datos.deleteById(archivoId);
+        archivos.deleteById(archivoId);
     }
 
     Archivo paraDescargar(Long id, Usuario usuario) {

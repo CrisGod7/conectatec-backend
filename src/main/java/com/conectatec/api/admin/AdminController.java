@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import com.conectatec.api.archivos.Archivos;
 import com.conectatec.api.chat.*;
 import com.conectatec.api.comun.ApiException;
 import com.conectatec.api.comun.Texto;
@@ -56,10 +57,13 @@ class AdminController {
     private final SalaRepo salas;
     private final MensajeRepo mensajes;
     private final LecturaRepo lecturas;
+    private final Archivos archivos;
 
     AdminController(Acceso acceso, UsuarioRepo usuarios, SesionRepo sesiones, GrupoRepo grupos,
                     InscripcionRepo inscripciones, AvisoRepo avisos, BloqueRepo bloques, TareaRepo tareas,
-                    EntregaRepo entregas, SalaRepo salas, MensajeRepo mensajes, LecturaRepo lecturas) {
+                    EntregaRepo entregas, SalaRepo salas, MensajeRepo mensajes, LecturaRepo lecturas,
+                    Archivos archivos) {
+        this.archivos = archivos;
         this.acceso = acceso;
         this.usuarios = usuarios;
         this.sesiones = sesiones;
@@ -90,6 +94,7 @@ class AdminController {
         ents.forEach(e -> entregasPorTarea.computeIfAbsent(e.tareaId, k -> new ArrayList<>()).add(e));
         LocalDate hoy = Texto.hoy();
 
+        java.util.Set<Long> conFoto = archivos.conFoto();
         Map<Long, Instant> ultimaSesion = new HashMap<>();
         sesiones.findAll().forEach(x -> ultimaSesion.merge(x.usuarioId, x.expira.minus(Acceso.VIGENCIA_SESION),
                 (p, q) -> p.isAfter(q) ? p : q));
@@ -99,7 +104,7 @@ class AdminController {
             us.add(new UsuarioDto(u.id, u.nombreCompleto(), u.correo, u.rol.name(), u.activo,
                     u.creado == null ? "—" : DIA.format(u.creado.atZone(ZONA)),
                     u.creado == null ? "—" : DIA_TEXTO.format(u.creado.atZone(ZONA)),
-                    acceso(ultimo), true, u.numeroControl, "Sin registrar", 0));
+                    acceso(ultimo), conFoto.contains(u.id), u.numeroControl, "Sin registrar", 0));
         }
 
         List<Tarea> todasTareas = tareas.findAll();
@@ -180,6 +185,7 @@ class AdminController {
         if (!grupos.findByDocenteIdOrderById(id).isEmpty()) {
             throw new ApiException(HttpStatus.CONFLICT, "Primero elimina los grupos de este docente");
         }
+        usuarioSinFoto(id);
         sesiones.deleteByUsuarioId(id);
         acceso.invalidar();
         inscripciones.deleteByAlumnoId(id);
@@ -189,6 +195,10 @@ class AdminController {
         mensajes.deleteByAutorId(id);
         usuarios.deleteById(id);
         acceso.invalidar();
+    }
+
+    private void usuarioSinFoto(Long id) {
+        usuarios.findById(id).ifPresent(archivos::quitarFoto);
     }
 
     private void borrarSala(Long salaId) {

@@ -27,6 +27,14 @@ class FlujoTest {
         return http.exchange(ruta, m, new HttpEntity<>(cuerpo, h), JsonNode.class);
     }
 
+    private long subirArchivo(String token, String nombre) {
+        HttpHeaders h = new HttpHeaders();
+        h.setBearerAuth(token);
+        h.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+        return http.exchange("/api/archivos?nombre=" + nombre, HttpMethod.POST,
+                new HttpEntity<>("contenido".getBytes(), h), JsonNode.class).getBody().get("id").asLong();
+    }
+
     private String login(String correo) {
         return pedir(HttpMethod.POST, "/api/auth/login", null,
                 Map.of("username", correo, "password", "Prueba123")).getBody().get("token").asText();
@@ -180,5 +188,24 @@ class FlujoTest {
         for (JsonNode x : r.get("usuarios")) if (x.get("rol").asText().equals("ESTUDIANTE")) alumnoId = x.get("id").asLong();
         assertEquals(200, pedir(HttpMethod.PATCH, "/api/usuarios/" + alumnoId, adm, Map.of("rol", "PENDIENTE")).getStatusCode().value());
         pedir(HttpMethod.PATCH, "/api/usuarios/" + alumnoId, adm, Map.of("rol", "ESTUDIANTE"));
+    }
+
+    @Test
+    void fotoDePerfil() {
+        String t = login("alumno@conectatec.mx");
+        var vacia = pedir(HttpMethod.GET, "/api/archivos/foto-perfil", t, null);
+        assertEquals(200, vacia.getStatusCode().value());
+        // Un PDF no sirve como foto
+        long pdf = subirArchivo(t, "a.pdf");
+        assertEquals(400, pedir(HttpMethod.PUT, "/api/archivos/foto-perfil", t, Map.of("archivoId", pdf)).getStatusCode().value());
+        long jpg = subirArchivo(t, "foto.jpg");
+        assertEquals(200, pedir(HttpMethod.PUT, "/api/archivos/foto-perfil", t, Map.of("archivoId", jpg)).getStatusCode().value());
+        assertEquals(jpg, pedir(HttpMethod.GET, "/api/archivos/foto-perfil", t, null).getBody().get("archivoId").asLong());
+        // Cambiarla borra la anterior
+        long otra = subirArchivo(t, "otra.jpg");
+        assertEquals(200, pedir(HttpMethod.PUT, "/api/archivos/foto-perfil", t, Map.of("archivoId", otra)).getStatusCode().value());
+        assertEquals(404, pedir(HttpMethod.GET, "/api/archivos/" + jpg, t, null).getStatusCode().value());
+        assertEquals(204, pedir(HttpMethod.DELETE, "/api/archivos/foto-perfil", t, null).getStatusCode().value());
+        assertEquals(true, pedir(HttpMethod.GET, "/api/archivos/foto-perfil", t, null).getBody().get("archivoId").isNull());
     }
 }
