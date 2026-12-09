@@ -2,6 +2,10 @@
 
 Monolito modular en `backend/` (Spring Boot 3.5, Java 17, JPA, TiDB/MySQL). Sin microservicios: login, usuarios, grupos y tareas viven en un solo proceso y una sola base (`conectatec`).
 
+## Despliegue
+
+API en Render (Docker, plan gratis): https://conectatec-api.onrender.com — se despliega sola con cada push a `main`. Variables `DB_*` configuradas en Render. El plan gratis se duerme tras 15 min sin uso y tarda cerca de 1 minuto en despertar: abrir la app un poco antes de una demo.
+
 ## Módulos (`backend/src/main/java/com/conectatec/api/`)
 
 | Paquete | Contiene | Depende de |
@@ -68,6 +72,6 @@ Estados calculados en el servidor: tarea del docente `EN_CURSO` / `VENCIDA` / `C
 
 - Chat, avisos, archivos adjuntos y notificaciones (la app los muestra con datos de prueba o los oculta).
 - Pantallas de Admin: siguen leyendo `DatosPruebaAdmin`; ya existe `GET /api/usuarios`.
-- Despliegue (la API corre en local) y renovación de token (vence a los 7 días; la app pedirá login).
+- Renovación de token: vence a los 7 días y la app manda a iniciar sesión al recibir 401.
 - Semestre y carrera del alumno se devuelven como «Sin registrar».
 - No probado en el emulador: crear grupo/bloque/tarea, unirse, entregar y calificar desde las pantallas (sí está probado con la prueba automática del servidor y el login de los tres roles en la app).
