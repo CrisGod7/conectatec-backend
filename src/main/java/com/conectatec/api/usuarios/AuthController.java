@@ -54,6 +54,7 @@ class AuthController {
         }
         u.passwordHash = bcrypt.encode(password);
         u.rol = Rol.ESTUDIANTE;
+        u.creado = java.time.Instant.now();
         return sesion(usuarios.save(u));
     }
 

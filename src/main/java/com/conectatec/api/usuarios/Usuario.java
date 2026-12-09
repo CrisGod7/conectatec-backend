@@ -14,6 +14,8 @@ public class Usuario {
     @Column(nullable = false, length = 72) public String passwordHash;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) public Rol rol;
     public boolean activo = true;
+    /** Null en las cuentas creadas antes de guardar la fecha. */
+    public java.time.Instant creado;
 
     public String nombreCompleto() {
         return nombre + " " + apellidos;

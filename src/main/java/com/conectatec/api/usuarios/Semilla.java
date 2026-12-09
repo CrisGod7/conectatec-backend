@@ -33,6 +33,7 @@ class Semilla implements CommandLineRunner {
         u.numeroControl = control;
         u.correo = correo;
         u.rol = rol;
+        u.creado = java.time.Instant.now();
         u.passwordHash = new BCryptPasswordEncoder().encode(password);
         usuarios.save(u);
     }

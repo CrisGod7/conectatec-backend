@@ -155,4 +155,30 @@ class FlujoTest {
         assertEquals(0, pedir(HttpMethod.GET, "/api/novedades?desde=" + ahora, alu, null).getBody().get("novedades").size());
         assertEquals(401, pedir(HttpMethod.GET, "/api/novedades?desde=0", null, null).getStatusCode().value());
     }
+
+    @Test
+    void administrador() {
+        String adm = login("admin@conectatec.mx");
+        String doc = login("docente@conectatec.mx");
+        assertEquals(403, pedir(HttpMethod.GET, "/api/admin/resumen", doc, null).getStatusCode().value());
+        JsonNode grupo = pedir(HttpMethod.POST, "/api/docente/grupos", doc,
+                Map.of("nombre", "Admin 1A", "materia", "A")).getBody();
+        long g = grupo.get("id").asLong();
+        JsonNode r = pedir(HttpMethod.GET, "/api/admin/resumen", adm, null).getBody();
+        assertEquals(true, r.get("usuarios").size() >= 3);
+        boolean esta = false;
+        for (JsonNode x : r.get("grupos")) if (x.get("id").asLong() == g) esta = true;
+        assertEquals(true, esta);
+        assertEquals(204, pedir(HttpMethod.PATCH, "/api/admin/grupos/" + g, adm, Map.of("activo", false)).getStatusCode().value() == 200 ? 204 : 0);
+        // Un docente con grupos no se puede eliminar
+        long docId = 0;
+        for (JsonNode x : r.get("usuarios")) if (x.get("rol").asText().equals("DOCENTE")) docId = x.get("id").asLong();
+        assertEquals(409, pedir(HttpMethod.DELETE, "/api/admin/usuarios/" + docId, adm, null).getStatusCode().value());
+        assertEquals(204, pedir(HttpMethod.DELETE, "/api/admin/grupos/" + g, adm, null).getStatusCode().value());
+        // PENDIENTE como rol
+        long alumnoId = 0;
+        for (JsonNode x : r.get("usuarios")) if (x.get("rol").asText().equals("ESTUDIANTE")) alumnoId = x.get("id").asLong();
+        assertEquals(200, pedir(HttpMethod.PATCH, "/api/usuarios/" + alumnoId, adm, Map.of("rol", "PENDIENTE")).getStatusCode().value());
+        pedir(HttpMethod.PATCH, "/api/usuarios/" + alumnoId, adm, Map.of("rol", "ESTUDIANTE"));
+    }
 }

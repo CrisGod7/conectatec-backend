@@ -23,6 +23,8 @@ public class Acceso {
     private final UsuarioRepo usuarios;
     private final SecureRandom azar = new SecureRandom();
 
+    public static final Duration VIGENCIA_SESION = VIGENCIA;
+
     Acceso(SesionRepo sesiones, UsuarioRepo usuarios) {
         this.sesiones = sesiones;
         this.usuarios = usuarios;

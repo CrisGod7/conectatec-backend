@@ -7,5 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface EntregaRepo extends JpaRepository<Entrega, Long> {
     List<Entrega> findByTareaId(Long tareaId);
+    void deleteByTareaId(Long tareaId);
+    void deleteByAlumnoId(Long alumnoId);
     Optional<Entrega> findByTareaIdAndAlumnoId(Long tareaId, Long alumnoId);
 }
